@@ -1,0 +1,20 @@
+node_modules/
+dist/
+
+# Auth tokens — NEVER commit these
+.env
+*.env
+.env.local
+.env.*.local
+token-cache.json
+.msal-cache/
+~/.outlook-mcp/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp

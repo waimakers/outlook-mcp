@@ -1,0 +1,190 @@
+# Outlook MCP
+
+A local MCP (Model Context Protocol) server that gives Claude and other AI assistants access to your Microsoft Outlook — email, calendar, drafts — running entirely on your own machine.
+
+**No data leaves your computer.** Authentication is handled via Microsoft's device-code flow: you log in once in your browser, and a token is cached locally (`~/.outlook-mcp/token-cache.json`).
+
+---
+
+## Tools
+
+| Tool | Description |
+|------|-------------|
+| `get_emails` | Fetch emails from inbox/sent/drafts by date range |
+| `search_emails` | Search by sender, recipient, subject, or keywords |
+| `get_email` | Get full content of one or more emails by ID |
+| `create_draft_email` | Create a new draft email |
+| `create_reply_draft` | Create a reply draft to an existing email |
+| `update_draft` | Update recipients, subject, or body of a draft |
+| `send_email` | Send an email immediately |
+| `get_events` | Fetch calendar events by date range |
+| `create_event` | Create a calendar event (supports Teams meetings) |
+| `update_event` | Update an existing calendar event |
+| `delete_event` | Delete a calendar event |
+
+---
+
+## Setup
+
+### Step 1 — Register a free Azure app (5 minutes)
+
+You need a Microsoft Azure app registration to access the Graph API. This is free and takes about 5 minutes.
+
+1. Go to [portal.azure.com](https://portal.azure.com) and sign in with your Microsoft account
+2. Search for **"App registrations"** and click **New registration**
+3. Fill in:
+   - **Name**: `Outlook MCP` (or any name you like)
+   - **Supported account types**: Choose based on your needs:
+     - *Personal Microsoft accounts only* — for Outlook.com / Hotmail
+     - *Accounts in any organizational directory and personal Microsoft accounts* — for Microsoft 365 work accounts
+4. **Redirect URI**: Leave blank (device code flow doesn't need one)
+5. Click **Register**
+6. Copy the **Application (client) ID** — you'll need this in Step 3
+
+**Add API permissions:**
+
+7. In your new app, click **API permissions** → **Add a permission** → **Microsoft Graph** → **Delegated permissions**
+8. Add these permissions:
+   - `Mail.ReadWrite`
+   - `Mail.Send`
+   - `Calendars.ReadWrite`
+   - `User.Read`
+   - `offline_access`
+9. Click **Add permissions**
+
+> **Note:** You do NOT need to grant admin consent. These are delegated (user) permissions that you approve yourself during first login.
+
+---
+
+### Step 2 — Install and configure
+
+```bash
+git clone https://github.com/waimakers/outlook-mcp.git
+cd outlook-mcp
+npm install
+```
+
+Copy the example config:
+
+```bash
+cp .env.example .env
+```
+
+Edit `.env` and paste your Client ID:
+
+```env
+AZURE_CLIENT_ID=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+AZURE_TENANT_ID=common
+```
+
+> **AZURE_TENANT_ID**: Leave as `common` to support any Microsoft account. Set to your tenant domain (e.g., `contoso.onmicrosoft.com`) to restrict to your organisation.
+
+---
+
+### Step 3 — Build
+
+```bash
+npm run build
+```
+
+---
+
+### Step 4 — Configure Claude Desktop
+
+Add the server to your Claude Desktop config file:
+
+**macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
+**Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
+
+```json
+{
+  "mcpServers": {
+    "outlook": {
+      "command": "node",
+      "args": ["/absolute/path/to/outlook-mcp/dist/index.js"]
+    }
+  }
+}
+```
+
+Replace `/absolute/path/to/outlook-mcp` with the actual path where you cloned the repo.
+
+**Windows example:**
+```json
+{
+  "mcpServers": {
+    "outlook": {
+      "command": "node",
+      "args": ["C:\\Users\\YourName\\outlook-mcp\\dist\\index.js"]
+    }
+  }
+}
+```
+
+---
+
+### Step 5 — First run (login)
+
+Restart Claude Desktop. The first time a tool is called, you'll see a message in your terminal:
+
+```
+============================================================
+MICROSOFT LOGIN REQUIRED
+============================================================
+To sign in, use a web browser to open https://microsoft.com/devicelogin
+and enter the code: ABCD1234
+============================================================
+```
+
+1. Open your browser and go to [microsoft.com/devicelogin](https://microsoft.com/devicelogin)
+2. Enter the code shown in the terminal
+3. Sign in with your Microsoft account
+4. Done — your token is cached at `~/.outlook-mcp/token-cache.json`
+
+You won't need to log in again until the token expires (typically 90 days).
+
+---
+
+## Development
+
+```bash
+# Run directly with hot reload (no build step)
+npm run dev
+
+# Build
+npm run build
+
+# Run built version
+npm start
+```
+
+---
+
+## Security notes
+
+- Tokens are stored at `~/.outlook-mcp/token-cache.json` with permissions `600` (owner read/write only)
+- The `.gitignore` excludes `.env` and `token-cache.json` — these are never committed
+- Email data is never stored — it's fetched live and returned directly to the AI
+- All API calls go directly from your machine to Microsoft Graph (`graph.microsoft.com`) — no intermediary servers
+
+---
+
+## Troubleshooting
+
+**`AZURE_CLIENT_ID is not set`**
+→ Make sure `.env` exists and contains your client ID (not `.env.example`)
+
+**`AADSTS70011: The provided request must include a 'scope' input parameter`**
+→ Check that you added the delegated permissions in Step 1
+
+**`AADSTS65001: The user has not consented`**
+→ Complete the device-code login again — you'll be prompted to grant permission
+
+**Token expired / need to re-authenticate**
+→ Delete `~/.outlook-mcp/token-cache.json` and restart — you'll be prompted to log in again
+
+---
+
+## License
+
+MIT
