@@ -2,8 +2,10 @@ import {
   PublicClientApplication,
   type AuthenticationResult,
   type DeviceCodeRequest,
+  type ICachePlugin,
+  type TokenCacheContext,
 } from "@azure/msal-node";
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -19,69 +21,63 @@ const SCOPES = [
 const CACHE_DIR = join(homedir(), ".outlook-mcp");
 const CACHE_FILE = join(CACHE_DIR, "token-cache.json");
 
-function loadCachedToken(): AuthenticationResult | null {
-  try {
-    if (!existsSync(CACHE_FILE)) return null;
-    const raw = readFileSync(CACHE_FILE, "utf-8");
-    const cached = JSON.parse(raw) as AuthenticationResult & {
-      expiresOn?: string;
-    };
-    // Check if token is still valid (with 5-minute buffer)
-    const expiresOn = cached.expiresOn ? new Date(cached.expiresOn) : null;
-    if (expiresOn && expiresOn.getTime() > Date.now() + 5 * 60 * 1000) {
-      return cached;
-    }
-    return null; // Expired — will re-authenticate
-  } catch {
-    return null;
+function ensureCacheDir(): void {
+  if (!existsSync(CACHE_DIR)) {
+    mkdirSync(CACHE_DIR, { recursive: true, mode: 0o700 });
   }
+  chmodSync(CACHE_DIR, 0o700);
 }
 
-function saveCachedToken(result: AuthenticationResult): void {
-  try {
-    if (!existsSync(CACHE_DIR)) {
-      mkdirSync(CACHE_DIR, { recursive: true, mode: 0o700 });
-    }
-    writeFileSync(CACHE_FILE, JSON.stringify(result, null, 2), {
-      encoding: "utf-8",
-      mode: 0o600, // Owner read/write only — tokens are sensitive
-    });
-  } catch {
-    // Non-fatal — just means next run will re-authenticate
-  }
+function createFileCachePlugin(): ICachePlugin {
+  return {
+    async beforeCacheAccess(cacheContext: TokenCacheContext) {
+      try {
+        if (!existsSync(CACHE_FILE)) return;
+        const cache = readFileSync(CACHE_FILE, "utf-8");
+        if (cache.trim()) cacheContext.tokenCache.deserialize(cache);
+      } catch {
+        // Ignore unreadable or legacy cache files; MSAL will request a fresh login.
+      }
+    },
+    async afterCacheAccess(cacheContext: TokenCacheContext) {
+      if (!cacheContext.cacheHasChanged) return;
+      ensureCacheDir();
+      writeFileSync(CACHE_FILE, cacheContext.tokenCache.serialize(), {
+        encoding: "utf-8",
+        mode: 0o600,
+      });
+      chmodSync(CACHE_FILE, 0o600);
+    },
+  };
 }
 
 export async function authenticate(
   clientId: string,
   tenantId: string
-): Promise<string> {
-  // Try cached token first
-  const cached = loadCachedToken();
-  if (cached?.accessToken) {
-    return cached.accessToken;
-  }
-
+): Promise<AuthenticationResult> {
   const pca = new PublicClientApplication({
     auth: {
       clientId,
       authority: `https://login.microsoftonline.com/${tenantId}`,
     },
+    cache: {
+      cachePlugin: createFileCachePlugin(),
+    },
   });
 
-  // Try to use a cached MSAL account (silent refresh)
+  // Try to use a cached MSAL account. The cache plugin persists refresh tokens.
   const accounts = await pca.getTokenCache().getAllAccounts();
-  if (accounts.length > 0) {
+  for (const account of accounts) {
     try {
       const silent = await pca.acquireTokenSilent({
-        account: accounts[0],
+        account,
         scopes: SCOPES,
       });
       if (silent?.accessToken) {
-        saveCachedToken(silent);
-        return silent.accessToken;
+        return silent;
       }
     } catch {
-      // Fall through to device code
+      // Try the next cached account, then fall through to device code.
     }
   }
 
@@ -103,8 +99,7 @@ export async function authenticate(
     throw new Error("Authentication failed: no access token returned.");
   }
 
-  saveCachedToken(result);
-  return result.accessToken;
+  return result;
 }
 
 export function createTokenGetter(
@@ -119,9 +114,9 @@ export function createTokenGetter(
     if (cachedToken && Date.now() < expiresAt - 5 * 60 * 1000) {
       return cachedToken;
     }
-    cachedToken = await authenticate(clientId, tenantId);
-    // MSAL tokens last 1 hour by default
-    expiresAt = Date.now() + 60 * 60 * 1000;
+    const result = await authenticate(clientId, tenantId);
+    cachedToken = result.accessToken;
+    expiresAt = result.expiresOn?.getTime() ?? Date.now() + 60 * 60 * 1000;
     return cachedToken;
   };
 }

@@ -24,7 +24,7 @@ const SELECT_FIELDS = [
 ].join(",");
 
 async function fetchSingleEmail(accessToken: string, messageId: string) {
-  const url = `https://graph.microsoft.com/v1.0/me/messages/${messageId}?$select=${SELECT_FIELDS}`;
+  const url = `https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(messageId)}?$select=${SELECT_FIELDS}`;
   const response = await fetch(url, {
     headers: {
       Authorization: `Bearer ${accessToken}`,
