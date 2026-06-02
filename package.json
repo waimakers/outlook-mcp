@@ -18,11 +18,11 @@
     "build": "tsc && node scripts/chmod-bin.mjs",
     "prepare": "npm run build",
     "prepack": "npm run build",
-    "prestart": "npm run build",
     "start": "node dist/index.js",
     "dev": "tsx src/index.ts",
+    "mock-graph": "npm run build && node scripts/mock-graph.mjs",
     "smoke": "npm run build && node scripts/smoke.mjs",
-    "test": "npm run smoke"
+    "test": "npm run build && node scripts/smoke.mjs && node scripts/mock-graph.mjs"
   },
   "dependencies": {
     "@azure/msal-node": "^5.2.2",
