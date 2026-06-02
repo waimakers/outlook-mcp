@@ -22,7 +22,7 @@
     "dev": "tsx src/index.ts",
     "mock-graph": "npm run build && node scripts/mock-graph.mjs",
     "smoke": "npm run build && node scripts/smoke.mjs",
-    "test": "npm run build && node scripts/smoke.mjs && node scripts/mock-graph.mjs"
+    "test": "npm run build && node scripts/smoke.mjs && node scripts/mock-graph.mjs && node scripts/auth.mjs"
   },
   "dependencies": {
     "@azure/msal-node": "^5.2.2",

@@ -102,7 +102,7 @@ async function main() {
     tools: tools.map((t) => ({
       annotations: t.annotations,
       description: t.description,
-      inputSchema: buildToolInputSchema(t.name, t.schema),
+      inputSchema: buildToolInputSchema(t.schema),
       name: t.name,
     })),
   }));
@@ -139,34 +139,8 @@ async function main() {
 // ---------------------------------------------------------------------------
 // Minimal Zod → JSON Schema converter (handles common types)
 // ---------------------------------------------------------------------------
-function buildToolInputSchema(name: string, schema: z.ZodObject<z.ZodRawShape>): Record<string, unknown> {
-  const result = zodObjectToJsonSchema(schema);
-  const anyOfByTool: Record<string, Array<{ required: string[] }>> = {
-    get_email: [{ required: ["messageId"] }, { required: ["messageIds"] }],
-    search_emails: [
-      { required: ["from"] },
-      { required: ["to"] },
-      { required: ["subject"] },
-      { required: ["keywords"] },
-    ],
-    update_draft: [
-      { required: ["subject"] },
-      { required: ["body"] },
-      { required: ["to"] },
-      { required: ["cc"] },
-      { required: ["bcc"] },
-    ],
-    update_event: [
-      { required: ["subject"] },
-      { required: ["startDateTime"] },
-      { required: ["endDateTime"] },
-      { required: ["body"] },
-      { required: ["location"] },
-      { required: ["attendees"] },
-    ],
-  };
-  if (anyOfByTool[name]) result.anyOf = anyOfByTool[name];
-  return result;
+function buildToolInputSchema(schema: z.ZodObject<z.ZodRawShape>): Record<string, unknown> {
+  return zodObjectToJsonSchema(schema);
 }
 
 function zodObjectToJsonSchema(schema: z.ZodObject<z.ZodRawShape>): Record<string, unknown> {

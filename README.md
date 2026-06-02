@@ -45,18 +45,25 @@ You need a Microsoft Azure app registration to access the Graph API. This is fre
 5. Click **Register**
 6. Copy the **Application (client) ID** — you'll need this in Step 3
 
+**Enable public-client device-code auth:**
+
+7. In your new app, click **Authentication**
+8. Under **Advanced settings**, set **Allow public client flows** to **Yes**
+9. Click **Save**
+
 **Add API permissions:**
 
-7. In your new app, click **API permissions** → **Add a permission** → **Microsoft Graph** → **Delegated permissions**
-8. Add these permissions:
+10. In your new app, click **API permissions** → **Add a permission** → **Microsoft Graph** → **Delegated permissions**
+11. Add these permissions:
    - `Mail.ReadWrite`
    - `Mail.Send`
    - `Calendars.ReadWrite`
    - `User.Read`
    - `offline_access`
-9. Click **Add permissions**
+12. Click **Add permissions**
 
 > **Note:** You do NOT need to grant admin consent. These are delegated (user) permissions that you approve yourself during first login.
+> You also do NOT need a client secret for this local MCP server.
 
 ---
 
@@ -162,6 +169,9 @@ npm run dev
 # Build
 npm run build
 
+# Build, schema smoke test, mocked Graph test, and auth diagnostics test
+npm test
+
 # Run built version
 npm start
 ```
@@ -183,6 +193,15 @@ npm start
 **`AZURE_CLIENT_ID is not set`**
 → Make sure `.env` exists and contains your client ID (not `.env.example`)
 
+**`Azure device-code endpoint rejected the app (unauthorized_client, HTTP 400; AADSTS7000112)`**
+→ The Azure app registration is disabled. Re-enable the app registration or use a new enabled app's Application (client) ID.
+
+**`Azure device-code endpoint rejected the app (unauthorized_client, HTTP 400; AADSTS700016)`**
+→ The client ID is not valid for the selected tenant. Check `AZURE_CLIENT_ID` and leave `AZURE_TENANT_ID=common` unless you intentionally restrict sign-in to one tenant.
+
+**Microsoft login prompt does not show a code**
+→ Check that the app registration is enabled and **Allow public client flows** is set to **Yes** under the app's Authentication settings.
+
 **`AADSTS70011: The provided request must include a 'scope' input parameter`**
 → Check that you added the delegated permissions in Step 1
 
@@ -191,6 +210,9 @@ npm start
 
 **Token expired / need to re-authenticate**
 → Restart Claude Desktop or the MCP server — you'll be prompted to log in again
+
+Microsoft reference: device-code auth is a public-client flow, and public-client flows must be enabled for app registrations that use it:
+[MSAL client applications](https://learn.microsoft.com/en-us/entra/identity-platform/msal-client-applications).
 
 ---
 

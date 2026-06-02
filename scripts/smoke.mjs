@@ -79,14 +79,24 @@ const createDraftTo = byName.get("create_draft_email").inputSchema.properties.to
 if (createDraftTo.minItems !== 1) throw new Error("create_draft_email.to must advertise minItems=1");
 if (createDraftTo.items?.format !== "email") throw new Error("create_draft_email.to must advertise email item format");
 
+for (const tool of tools) {
+  const schema = tool.inputSchema;
+  if (schema?.type !== "object") throw new Error(`${tool.name} inputSchema must be a root object`);
+  for (const forbiddenKeyword of ["anyOf", "oneOf", "allOf", "enum", "not"]) {
+    if (Object.prototype.hasOwnProperty.call(schema, forbiddenKeyword)) {
+      throw new Error(`${tool.name} inputSchema must not use root-level ${forbiddenKeyword}`);
+    }
+  }
+}
+
 const getEmailSchema = byName.get("get_email").inputSchema;
-if (!Array.isArray(getEmailSchema.anyOf) || getEmailSchema.properties.messageIds.minItems !== 1) {
-  throw new Error("get_email must advertise id choice and non-empty messageIds");
+if (getEmailSchema.properties.messageIds.minItems !== 1) {
+  throw new Error("get_email must advertise non-empty messageIds");
 }
 
 const searchSchema = byName.get("search_emails").inputSchema;
-if (!Array.isArray(searchSchema.anyOf) || searchSchema.properties.keywords.minLength !== 1) {
-  throw new Error("search_emails must advertise query choice and non-empty criteria");
+if (searchSchema.properties.keywords.minLength !== 1) {
+  throw new Error("search_emails must advertise non-empty criteria");
 }
 
 const sendEmail = responses.find((response) => response.id === 3);
