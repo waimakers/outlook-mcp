@@ -43,14 +43,11 @@ export const createGetEventsTool = (getAccessToken: AccessTokenGetter) =>
       const { startDate: start, endDate: end } = parseDateRange(pastDays, futureDays, startDate, endDate);
       const pageSize = Math.min(limit, 100);
 
-      const firstPageUrl = new URL("https://graph.microsoft.com/v1.0/me/calendarView");
-      firstPageUrl.searchParams.set("startDateTime", start.toISOString());
-      firstPageUrl.searchParams.set("endDateTime", end.toISOString());
-      firstPageUrl.searchParams.set("$select", EVENT_SELECT_FIELDS);
-      firstPageUrl.searchParams.set("$top", String(pageSize));
-      firstPageUrl.searchParams.set("$orderby", "start/dateTime");
+      let url: string | undefined =
+        `https://graph.microsoft.com/v1.0/me/events` +
+        `?$filter=start/dateTime ge '${start.toISOString()}' and start/dateTime le '${end.toISOString()}'` +
+        `&$select=${EVENT_SELECT_FIELDS}&$top=${pageSize}&$orderby=start/dateTime`;
 
-      let url: string | undefined = firstPageUrl.toString();
       const allEvents: unknown[] = [];
       while (url && allEvents.length < limit) {
         const response = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });

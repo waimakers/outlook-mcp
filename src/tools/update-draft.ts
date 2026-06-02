@@ -26,7 +26,7 @@ export const createUpdateDraftTool = (getAccessToken: AccessTokenGetter) =>
       if (Object.keys(updates).length === 0) throw new Error("Provide at least one field to update.");
 
       const accessToken = await getAccessToken();
-      const response = await fetch(`https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(messageId)}`, {
+      const response = await fetch(`https://graph.microsoft.com/v1.0/me/messages/${messageId}`, {
         body: JSON.stringify(updates),
         headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
         method: "PATCH",

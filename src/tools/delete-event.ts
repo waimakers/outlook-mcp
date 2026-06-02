@@ -7,7 +7,7 @@ export const createDeleteEventTool = (getAccessToken: AccessTokenGetter) =>
     description: "Delete (cancel) a calendar event by ID. ⚠️ This permanently removes the event.",
     async execute({ eventId }: { eventId: string }) {
       const accessToken = await getAccessToken();
-      const response = await fetch(`https://graph.microsoft.com/v1.0/me/events/${encodeURIComponent(eventId)}`, {
+      const response = await fetch(`https://graph.microsoft.com/v1.0/me/events/${eventId}`, {
         headers: { Authorization: `Bearer ${accessToken}` },
         method: "DELETE",
       });

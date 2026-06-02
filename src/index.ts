@@ -13,7 +13,7 @@ import {
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 
@@ -34,7 +34,7 @@ import { createUpdateEventTool } from "./tools/update-event.js";
 // Load config from .env (manual parse — no dotenv dependency)
 // ---------------------------------------------------------------------------
 function loadEnv(): { clientId: string; tenantId: string } {
-  const envPath = resolve(dirname(fileURLToPath(import.meta.url)), "../.env");
+  const envPath = resolve(fileURLToPath(import.meta.url), "../../.env");
   try {
     const lines = readFileSync(envPath, "utf-8").split("\n");
     for (const line of lines) {
@@ -100,11 +100,10 @@ async function main() {
   // List tools handler
   server.setRequestHandler(ListToolsRequestSchema, () => ({
     tools: tools.map((t) => ({
-      annotations: t.annotations,
       description: t.description,
       inputSchema: (() => {
         // Convert Zod schema to JSON Schema
-        const shape = t.schema.shape;
+        const shape = (t.schema as z.ZodObject<z.ZodRawShape>).shape;
         const properties: Record<string, unknown> = {};
         const required: string[] = [];
 
@@ -161,9 +160,7 @@ async function main() {
 // ---------------------------------------------------------------------------
 function zodToJsonSchema(schema: z.ZodTypeAny): Record<string, unknown> {
   if (schema instanceof z.ZodOptional) {
-    const result = zodToJsonSchema(schema.unwrap());
-    if (schema.description && !result.description) result.description = schema.description;
-    return result;
+    return zodToJsonSchema(schema.unwrap());
   }
   if (schema instanceof z.ZodString) {
     const result: Record<string, unknown> = { type: "string" };

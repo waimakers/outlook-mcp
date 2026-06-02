@@ -31,7 +31,7 @@ export const createUpdateEventTool = (getAccessToken: AccessTokenGetter) =>
       if (Object.keys(updates).length === 0) throw new Error("Provide at least one field to update.");
 
       const accessToken = await getAccessToken();
-      const response = await fetch(`https://graph.microsoft.com/v1.0/me/events/${encodeURIComponent(eventId)}`, {
+      const response = await fetch(`https://graph.microsoft.com/v1.0/me/events/${eventId}`, {
         body: JSON.stringify(updates),
         headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
         method: "PATCH",

@@ -2,9 +2,7 @@
 
 A local MCP (Model Context Protocol) server that gives Claude and other AI assistants access to your Microsoft Outlook — email, calendar, drafts — running entirely on your own machine.
 
-The MCP server runs locally and calls Microsoft Graph directly from your machine. Email and calendar data is returned to the MCP client you configure (for example Claude Desktop), so review that client's data handling before using it with sensitive mailboxes.
-
-Authentication is handled via Microsoft's device-code flow: you log in once in your browser, and an MSAL token cache is stored locally (`~/.outlook-mcp/token-cache.json`).
+**No data leaves your computer.** Authentication is handled via Microsoft's device-code flow: you log in once in your browser, and a token is cached locally (`~/.outlook-mcp/token-cache.json`).
 
 ---
 
@@ -27,8 +25,6 @@ Authentication is handled via Microsoft's device-code flow: you log in once in y
 ---
 
 ## Setup
-
-**Prerequisite:** Node.js 20 or newer.
 
 ### Step 1 — Register a free Azure app (5 minutes)
 
@@ -145,7 +141,7 @@ and enter the code: ABCD1234
 3. Sign in with your Microsoft account
 4. Done — your token is cached at `~/.outlook-mcp/token-cache.json`
 
-You normally won't need to log in again until Microsoft expires or revokes the cached refresh token, or your app permissions change.
+You won't need to log in again until the token expires (typically 90 days).
 
 ---
 
@@ -168,9 +164,8 @@ npm start
 
 - Tokens are stored at `~/.outlook-mcp/token-cache.json` with permissions `600` (owner read/write only)
 - The `.gitignore` excludes `.env` and `token-cache.json` — these are never committed
-- Email data is never stored by this server — it's fetched live and returned to the configured MCP client
-- Microsoft Graph API calls go directly from your machine to `graph.microsoft.com` — no intermediary servers from this project
-- Your MCP client may send returned tool data to its configured AI provider; review that client separately
+- Email data is never stored — it's fetched live and returned directly to the AI
+- All API calls go directly from your machine to Microsoft Graph (`graph.microsoft.com`) — no intermediary servers
 
 ---
 

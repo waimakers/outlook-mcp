@@ -10,12 +10,13 @@ export const createCreateReplyDraftTool = (getAccessToken: AccessTokenGetter) =>
       "⚠️ Updating the body later with update_draft will REMOVE the quoted thread.",
     async execute({ messageId, body }: { messageId: string; body?: string }) {
       const accessToken = await getAccessToken();
-      const encodedMessageId = encodeURIComponent(messageId);
+      const payload = body ? { comment: body } : {};
 
       const response = await fetch(
-        `https://graph.microsoft.com/v1.0/me/messages/${encodedMessageId}/createReply`,
+        `https://graph.microsoft.com/v1.0/me/messages/${messageId}/createReply`,
         {
-          headers: { Authorization: `Bearer ${accessToken}` },
+          body: JSON.stringify(payload),
+          headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
           method: "POST",
         }
       );
@@ -25,31 +26,7 @@ export const createCreateReplyDraftTool = (getAccessToken: AccessTokenGetter) =>
         throw new Error(`Failed to create reply draft: ${response.status} ${response.statusText} — ${text}`);
       }
 
-      let draft = (await response.json()) as {
-        body?: { content?: string };
-        id: string;
-        subject: string;
-        webLink: string;
-      };
-
-      if (body) {
-        const existingBody = draft.body?.content ?? "";
-        const updatedBody = existingBody ? `${body}<br><br>${existingBody}` : body;
-        const updateResponse = await fetch(
-          `https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(draft.id)}`,
-          {
-            body: JSON.stringify({ body: { content: updatedBody, contentType: "HTML" } }),
-            headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
-            method: "PATCH",
-          }
-        );
-        if (!updateResponse.ok) {
-          const text = await updateResponse.text();
-          throw new Error(`Failed to add reply body: ${updateResponse.status} ${updateResponse.statusText} — ${text}`);
-        }
-        draft = (await updateResponse.json()) as typeof draft;
-      }
-
+      const draft = (await response.json()) as { id: string; subject: string; webLink: string };
       return { id: draft.id, message: "Reply draft created successfully", subject: draft.subject, webLink: draft.webLink };
     },
     name: "create_reply_draft",
