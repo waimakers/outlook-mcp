@@ -4,7 +4,7 @@ A local MCP (Model Context Protocol) server that gives Claude and other AI assis
 
 The MCP server runs locally and calls Microsoft Graph directly from your machine. Email and calendar data is returned to the MCP client you configure (for example Claude Desktop), so review that client's data handling before using it with sensitive mailboxes.
 
-Authentication is handled via Microsoft's device-code flow: you log in once in your browser, and an MSAL token cache is stored locally (`~/.outlook-mcp/token-cache.json`).
+Authentication is handled via Microsoft's device-code flow. OAuth tokens are kept in process memory by this server and are not persisted to disk.
 
 ---
 
@@ -68,6 +68,8 @@ cd outlook-mcp
 npm install
 ```
 
+`npm install` builds the `dist/` files used by MCP clients. You can also rebuild manually with `npm run build`.
+
 Copy the example config:
 
 ```bash
@@ -125,11 +127,13 @@ Replace `/absolute/path/to/outlook-mcp` with the actual path where you cloned th
 }
 ```
 
+If you install the package globally or through a client that supports package commands, you can use `outlook-mcp` as the command.
+
 ---
 
 ### Step 5 — First run (login)
 
-Restart Claude Desktop. The first time a tool is called, you'll see a message in your terminal:
+Restart Claude Desktop. The first time an Outlook tool is called, the server prints a Microsoft device-code login prompt to stderr. Depending on your MCP client, this may appear in the client logs rather than in a visible terminal:
 
 ```
 ============================================================
@@ -143,9 +147,9 @@ and enter the code: ABCD1234
 1. Open your browser and go to [microsoft.com/devicelogin](https://microsoft.com/devicelogin)
 2. Enter the code shown in the terminal
 3. Sign in with your Microsoft account
-4. Done — your token is cached at `~/.outlook-mcp/token-cache.json`
+4. Done — the server can now call Microsoft Graph while it is running
 
-You normally won't need to log in again until Microsoft expires or revokes the cached refresh token, or your app permissions change.
+You may need to log in again after restarting Claude Desktop or the MCP server.
 
 ---
 
@@ -166,8 +170,8 @@ npm start
 
 ## Security notes
 
-- Tokens are stored at `~/.outlook-mcp/token-cache.json` with permissions `600` (owner read/write only)
-- The `.gitignore` excludes `.env` and `token-cache.json` — these are never committed
+- OAuth tokens are not persisted to disk by this server
+- The `.gitignore` excludes `.env` and token-cache files — these are never committed
 - Email data is never stored by this server — it's fetched live and returned to the configured MCP client
 - Microsoft Graph API calls go directly from your machine to `graph.microsoft.com` — no intermediary servers from this project
 - Your MCP client may send returned tool data to its configured AI provider; review that client separately
@@ -186,7 +190,7 @@ npm start
 → Complete the device-code login again — you'll be prompted to grant permission
 
 **Token expired / need to re-authenticate**
-→ Delete `~/.outlook-mcp/token-cache.json` and restart — you'll be prompted to log in again
+→ Restart Claude Desktop or the MCP server — you'll be prompted to log in again
 
 ---
 

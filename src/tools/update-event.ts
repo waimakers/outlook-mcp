@@ -3,7 +3,7 @@ import { createTool, type AccessTokenGetter } from "../types.js";
 
 export const createUpdateEventTool = (getAccessToken: AccessTokenGetter) =>
   createTool({
-    annotations: { destructiveHint: false, idempotentHint: true, readOnlyHint: false },
+    annotations: { destructiveHint: true, idempotentHint: true, readOnlyHint: false },
     description: "Update an existing calendar event. Provide at least one field to update. All fields are optional.",
     async execute({ eventId, subject, startDateTime, endDateTime, body, location, timeZone, attendees }: {
       eventId: string;

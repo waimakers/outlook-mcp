@@ -72,6 +72,6 @@ export const createGetEmailTool = (getAccessToken: AccessTokenGetter) =>
     name: "get_email",
     schema: z.object({
       messageId: z.string().optional().describe("Single email ID"),
-      messageIds: z.array(z.string()).optional().describe("Array of email IDs for batch fetch"),
+      messageIds: z.array(z.string()).min(1).optional().describe("Array of email IDs for batch fetch"),
     }),
   });

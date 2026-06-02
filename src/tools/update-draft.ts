@@ -3,7 +3,7 @@ import { createTool, type AccessTokenGetter } from "../types.js";
 
 export const createUpdateDraftTool = (getAccessToken: AccessTokenGetter) =>
   createTool({
-    annotations: { destructiveHint: false, idempotentHint: true, readOnlyHint: false },
+    annotations: { destructiveHint: true, idempotentHint: true, readOnlyHint: false },
     description:
       "Update an existing draft. Safe for: to, cc, bcc recipients, subject. " +
       "⚠️ CAUTION with body: updating body REPLACES it entirely — on reply drafts this REMOVES the quoted original thread. " +

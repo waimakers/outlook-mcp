@@ -1,13 +1,9 @@
 import {
+  type AccountInfo,
   PublicClientApplication,
   type AuthenticationResult,
   type DeviceCodeRequest,
-  type ICachePlugin,
-  type TokenCacheContext,
 } from "@azure/msal-node";
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
 
 // Microsoft Graph scopes required for email + calendar access
 const SCOPES = [
@@ -18,55 +14,25 @@ const SCOPES = [
   "offline_access",
 ];
 
-const CACHE_DIR = join(homedir(), ".outlook-mcp");
-const CACHE_FILE = join(CACHE_DIR, "token-cache.json");
-
-function ensureCacheDir(): void {
-  if (!existsSync(CACHE_DIR)) {
-    mkdirSync(CACHE_DIR, { recursive: true, mode: 0o700 });
-  }
-  chmodSync(CACHE_DIR, 0o700);
-}
-
-function createFileCachePlugin(): ICachePlugin {
-  return {
-    async beforeCacheAccess(cacheContext: TokenCacheContext) {
-      try {
-        if (!existsSync(CACHE_FILE)) return;
-        const cache = readFileSync(CACHE_FILE, "utf-8");
-        if (cache.trim()) cacheContext.tokenCache.deserialize(cache);
-      } catch {
-        // Ignore unreadable or legacy cache files; MSAL will request a fresh login.
-      }
-    },
-    async afterCacheAccess(cacheContext: TokenCacheContext) {
-      if (!cacheContext.cacheHasChanged) return;
-      ensureCacheDir();
-      writeFileSync(CACHE_FILE, cacheContext.tokenCache.serialize(), {
-        encoding: "utf-8",
-        mode: 0o600,
-      });
-      chmodSync(CACHE_FILE, 0o600);
-    },
-  };
-}
-
-export async function authenticate(
-  clientId: string,
-  tenantId: string
-): Promise<AuthenticationResult> {
-  const pca = new PublicClientApplication({
+function createPublicClientApplication(clientId: string, tenantId: string) {
+  return new PublicClientApplication({
     auth: {
       clientId,
       authority: `https://login.microsoftonline.com/${tenantId}`,
     },
-    cache: {
-      cachePlugin: createFileCachePlugin(),
-    },
   });
+}
 
-  // Try to use a cached MSAL account. The cache plugin persists refresh tokens.
+async function acquireToken(pca: PublicClientApplication): Promise<AuthenticationResult> {
+  // Try to use the in-memory MSAL cache first. Tokens are not persisted to disk.
   const accounts = await pca.getTokenCache().getAllAccounts();
+  if (accounts.length > 1) {
+    throw new Error(
+      `Multiple Microsoft accounts are cached in this server process (${accounts.map(formatAccount).join(", ")}). ` +
+      "Restart the MCP server and authenticate with only the mailbox you want to use."
+    );
+  }
+
   for (const account of accounts) {
     try {
       const silent = await pca.acquireTokenSilent({
@@ -102,10 +68,22 @@ export async function authenticate(
   return result;
 }
 
+function formatAccount(account: AccountInfo): string {
+  return account.username || account.name || account.homeAccountId || "unknown account";
+}
+
+export async function authenticate(
+  clientId: string,
+  tenantId: string
+): Promise<AuthenticationResult> {
+  return acquireToken(createPublicClientApplication(clientId, tenantId));
+}
+
 export function createTokenGetter(
   clientId: string,
   tenantId: string
 ): () => Promise<string> {
+  const pca = createPublicClientApplication(clientId, tenantId);
   let cachedToken: string | null = null;
   let expiresAt = 0;
 
@@ -114,7 +92,7 @@ export function createTokenGetter(
     if (cachedToken && Date.now() < expiresAt - 5 * 60 * 1000) {
       return cachedToken;
     }
-    const result = await authenticate(clientId, tenantId);
+    const result = await acquireToken(pca);
     cachedToken = result.accessToken;
     expiresAt = result.expiresOn?.getTime() ?? Date.now() + 60 * 60 * 1000;
     return cachedToken;

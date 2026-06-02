@@ -102,27 +102,7 @@ async function main() {
     tools: tools.map((t) => ({
       annotations: t.annotations,
       description: t.description,
-      inputSchema: (() => {
-        // Convert Zod schema to JSON Schema
-        const shape = t.schema.shape;
-        const properties: Record<string, unknown> = {};
-        const required: string[] = [];
-
-        for (const [key, field] of Object.entries(shape)) {
-          const zodField = field as z.ZodTypeAny;
-          properties[key] = zodToJsonSchema(zodField);
-          if (!(zodField instanceof z.ZodOptional)) {
-            required.push(key);
-          }
-        }
-
-        return {
-          additionalProperties: false,
-          properties,
-          required: required.length > 0 ? required : undefined,
-          type: "object",
-        };
-      })(),
+      inputSchema: buildToolInputSchema(t.name, t.schema),
       name: t.name,
     })),
   }));
@@ -159,6 +139,56 @@ async function main() {
 // ---------------------------------------------------------------------------
 // Minimal Zod → JSON Schema converter (handles common types)
 // ---------------------------------------------------------------------------
+function buildToolInputSchema(name: string, schema: z.ZodObject<z.ZodRawShape>): Record<string, unknown> {
+  const result = zodObjectToJsonSchema(schema);
+  const anyOfByTool: Record<string, Array<{ required: string[] }>> = {
+    get_email: [{ required: ["messageId"] }, { required: ["messageIds"] }],
+    search_emails: [
+      { required: ["from"] },
+      { required: ["to"] },
+      { required: ["subject"] },
+      { required: ["keywords"] },
+    ],
+    update_draft: [
+      { required: ["subject"] },
+      { required: ["body"] },
+      { required: ["to"] },
+      { required: ["cc"] },
+      { required: ["bcc"] },
+    ],
+    update_event: [
+      { required: ["subject"] },
+      { required: ["startDateTime"] },
+      { required: ["endDateTime"] },
+      { required: ["body"] },
+      { required: ["location"] },
+      { required: ["attendees"] },
+    ],
+  };
+  if (anyOfByTool[name]) result.anyOf = anyOfByTool[name];
+  return result;
+}
+
+function zodObjectToJsonSchema(schema: z.ZodObject<z.ZodRawShape>): Record<string, unknown> {
+  const properties: Record<string, unknown> = {};
+  const required: string[] = [];
+
+  for (const [key, field] of Object.entries(schema.shape)) {
+    const zodField = field as z.ZodTypeAny;
+    properties[key] = zodToJsonSchema(zodField);
+    if (!(zodField instanceof z.ZodOptional)) {
+      required.push(key);
+    }
+  }
+
+  return {
+    additionalProperties: false,
+    properties,
+    required: required.length > 0 ? required : undefined,
+    type: "object",
+  };
+}
+
 function zodToJsonSchema(schema: z.ZodTypeAny): Record<string, unknown> {
   if (schema instanceof z.ZodOptional) {
     const result = zodToJsonSchema(schema.unwrap());
@@ -167,12 +197,26 @@ function zodToJsonSchema(schema: z.ZodTypeAny): Record<string, unknown> {
   }
   if (schema instanceof z.ZodString) {
     const result: Record<string, unknown> = { type: "string" };
+    for (const check of schema._def.checks) {
+      if (check.kind === "email") result.format = "email";
+      if (check.kind === "min") result.minLength = check.value;
+      if (check.kind === "max") result.maxLength = check.value;
+    }
     const desc = schema.description;
     if (desc) result.description = desc;
     return result;
   }
   if (schema instanceof z.ZodNumber) {
     const result: Record<string, unknown> = { type: "number" };
+    for (const check of schema._def.checks) {
+      if (check.kind === "int") result.type = "integer";
+      if (check.kind === "min") {
+        result[check.inclusive ? "minimum" : "exclusiveMinimum"] = check.value;
+      }
+      if (check.kind === "max") {
+        result[check.inclusive ? "maximum" : "exclusiveMaximum"] = check.value;
+      }
+    }
     const desc = schema.description;
     if (desc) result.description = desc;
     return result;
@@ -191,16 +235,14 @@ function zodToJsonSchema(schema: z.ZodTypeAny): Record<string, unknown> {
   }
   if (schema instanceof z.ZodArray) {
     const result: Record<string, unknown> = { items: zodToJsonSchema(schema.element), type: "array" };
+    if (schema._def.minLength) result.minItems = schema._def.minLength.value;
+    if (schema._def.maxLength) result.maxItems = schema._def.maxLength.value;
     const desc = schema.description;
     if (desc) result.description = desc;
     return result;
   }
   if (schema instanceof z.ZodObject) {
-    const properties: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(schema.shape as z.ZodRawShape)) {
-      properties[k] = zodToJsonSchema(v);
-    }
-    return { properties, type: "object" };
+    return zodObjectToJsonSchema(schema);
   }
   if (schema instanceof z.ZodUnion) {
     return { oneOf: (schema.options as z.ZodTypeAny[]).map(zodToJsonSchema) };

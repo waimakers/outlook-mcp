@@ -45,7 +45,11 @@ export const createCreateReplyDraftTool = (getAccessToken: AccessTokenGetter) =>
         );
         if (!updateResponse.ok) {
           const text = await updateResponse.text();
-          throw new Error(`Failed to add reply body: ${updateResponse.status} ${updateResponse.statusText} — ${text}`);
+          throw new Error(
+            `Reply draft was created but adding the reply body failed. ` +
+            `Draft id: ${draft.id}; webLink: ${draft.webLink}. ` +
+            `Update error: ${updateResponse.status} ${updateResponse.statusText} — ${text}`
+          );
         }
         draft = (await updateResponse.json()) as typeof draft;
       }
