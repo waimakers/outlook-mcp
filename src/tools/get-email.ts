@@ -24,7 +24,7 @@ const SELECT_FIELDS = [
 ].join(",");
 
 async function fetchSingleEmail(accessToken: string, messageId: string) {
-  const url = `https://graph.microsoft.com/v1.0/me/messages/${messageId}?$select=${SELECT_FIELDS}`;
+  const url = `https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(messageId)}?$select=${SELECT_FIELDS}`;
   const response = await fetch(url, {
     headers: {
       Authorization: `Bearer ${accessToken}`,
@@ -72,6 +72,6 @@ export const createGetEmailTool = (getAccessToken: AccessTokenGetter) =>
     name: "get_email",
     schema: z.object({
       messageId: z.string().optional().describe("Single email ID"),
-      messageIds: z.array(z.string()).optional().describe("Array of email IDs for batch fetch"),
+      messageIds: z.array(z.string()).min(1).optional().describe("Array of email IDs for batch fetch"),
     }),
   });

@@ -4,13 +4,28 @@
   "description": "Local MCP server for Microsoft Outlook — read emails, manage calendar, create drafts. Runs on your machine via device-code auth.",
   "type": "module",
   "main": "dist/index.js",
+  "bin": {
+    "outlook-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "scripts",
+    "README.md",
+    "LICENSE",
+    ".env.example"
+  ],
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && node scripts/chmod-bin.mjs",
+    "prepare": "npm run build",
+    "prepack": "npm run build",
     "start": "node dist/index.js",
-    "dev": "tsx src/index.ts"
+    "dev": "tsx src/index.ts",
+    "mock-graph": "npm run build && node scripts/mock-graph.mjs",
+    "smoke": "npm run build && node scripts/smoke.mjs",
+    "test": "npm run build && node scripts/smoke.mjs && node scripts/mock-graph.mjs && node scripts/auth.mjs"
   },
   "dependencies": {
-    "@azure/msal-node": "^2.16.2",
+    "@azure/msal-node": "^5.2.2",
     "@modelcontextprotocol/sdk": "^1.12.0",
     "zod": "^3.23.8"
   },
@@ -20,6 +35,6 @@
     "typescript": "^5.5.0"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=20.0.0"
   }
 }

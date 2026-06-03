@@ -3,7 +3,7 @@ import { createTool, type AccessTokenGetter } from "../types.js";
 
 export const createUpdateEventTool = (getAccessToken: AccessTokenGetter) =>
   createTool({
-    annotations: { destructiveHint: false, idempotentHint: true, readOnlyHint: false },
+    annotations: { destructiveHint: true, idempotentHint: true, readOnlyHint: false },
     description: "Update an existing calendar event. Provide at least one field to update. All fields are optional.",
     async execute({ eventId, subject, startDateTime, endDateTime, body, location, timeZone, attendees }: {
       eventId: string;
@@ -31,7 +31,7 @@ export const createUpdateEventTool = (getAccessToken: AccessTokenGetter) =>
       if (Object.keys(updates).length === 0) throw new Error("Provide at least one field to update.");
 
       const accessToken = await getAccessToken();
-      const response = await fetch(`https://graph.microsoft.com/v1.0/me/events/${eventId}`, {
+      const response = await fetch(`https://graph.microsoft.com/v1.0/me/events/${encodeURIComponent(eventId)}`, {
         body: JSON.stringify(updates),
         headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
         method: "PATCH",

@@ -2,7 +2,9 @@
 
 A local MCP (Model Context Protocol) server that gives Claude and other AI assistants access to your Microsoft Outlook — email, calendar, drafts — running entirely on your own machine.
 
-**No data leaves your computer.** Authentication is handled via Microsoft's device-code flow: you log in once in your browser, and a token is cached locally (`~/.outlook-mcp/token-cache.json`).
+The MCP server runs locally and calls Microsoft Graph directly from your machine. Email and calendar data is returned to the MCP client you configure (for example Claude Desktop), so review that client's data handling before using it with sensitive mailboxes.
+
+Authentication is handled via Microsoft's device-code flow. OAuth tokens are kept in process memory by this server and are not persisted to disk.
 
 ---
 
@@ -26,6 +28,8 @@ A local MCP (Model Context Protocol) server that gives Claude and other AI assis
 
 ## Setup
 
+**Prerequisite:** Node.js 20 or newer.
+
 ### Step 1 — Register a free Azure app (5 minutes)
 
 You need a Microsoft Azure app registration to access the Graph API. This is free and takes about 5 minutes.
@@ -41,18 +45,25 @@ You need a Microsoft Azure app registration to access the Graph API. This is fre
 5. Click **Register**
 6. Copy the **Application (client) ID** — you'll need this in Step 3
 
+**Enable public-client device-code auth:**
+
+7. In your new app, click **Authentication**
+8. Under **Advanced settings**, set **Allow public client flows** to **Yes**
+9. Click **Save**
+
 **Add API permissions:**
 
-7. In your new app, click **API permissions** → **Add a permission** → **Microsoft Graph** → **Delegated permissions**
-8. Add these permissions:
+10. In your new app, click **API permissions** → **Add a permission** → **Microsoft Graph** → **Delegated permissions**
+11. Add these permissions:
    - `Mail.ReadWrite`
    - `Mail.Send`
    - `Calendars.ReadWrite`
    - `User.Read`
    - `offline_access`
-9. Click **Add permissions**
+12. Click **Add permissions**
 
 > **Note:** You do NOT need to grant admin consent. These are delegated (user) permissions that you approve yourself during first login.
+> You also do NOT need a client secret for this local MCP server.
 
 ---
 
@@ -63,6 +74,8 @@ git clone https://github.com/waimakers/outlook-mcp.git
 cd outlook-mcp
 npm install
 ```
+
+`npm install` builds the `dist/` files used by MCP clients. You can also rebuild manually with `npm run build`.
 
 Copy the example config:
 
@@ -121,11 +134,13 @@ Replace `/absolute/path/to/outlook-mcp` with the actual path where you cloned th
 }
 ```
 
+If you install the package globally or through a client that supports package commands, you can use `outlook-mcp` as the command.
+
 ---
 
 ### Step 5 — First run (login)
 
-Restart Claude Desktop. The first time a tool is called, you'll see a message in your terminal:
+Restart Claude Desktop. The first time an Outlook tool is called, the server prints a Microsoft device-code login prompt to stderr. Depending on your MCP client, this may appear in the client logs rather than in a visible terminal:
 
 ```
 ============================================================
@@ -139,9 +154,9 @@ and enter the code: ABCD1234
 1. Open your browser and go to [microsoft.com/devicelogin](https://microsoft.com/devicelogin)
 2. Enter the code shown in the terminal
 3. Sign in with your Microsoft account
-4. Done — your token is cached at `~/.outlook-mcp/token-cache.json`
+4. Done — the server can now call Microsoft Graph while it is running
 
-You won't need to log in again until the token expires (typically 90 days).
+You may need to log in again after restarting Claude Desktop or the MCP server.
 
 ---
 
@@ -154,6 +169,9 @@ npm run dev
 # Build
 npm run build
 
+# Build, schema smoke test, mocked Graph test, and auth diagnostics test
+npm test
+
 # Run built version
 npm start
 ```
@@ -162,10 +180,11 @@ npm start
 
 ## Security notes
 
-- Tokens are stored at `~/.outlook-mcp/token-cache.json` with permissions `600` (owner read/write only)
-- The `.gitignore` excludes `.env` and `token-cache.json` — these are never committed
-- Email data is never stored — it's fetched live and returned directly to the AI
-- All API calls go directly from your machine to Microsoft Graph (`graph.microsoft.com`) — no intermediary servers
+- OAuth tokens are not persisted to disk by this server
+- The `.gitignore` excludes `.env` and token-cache files — these are never committed
+- Email data is never stored by this server — it's fetched live and returned to the configured MCP client
+- Microsoft Graph API calls go directly from your machine to `graph.microsoft.com` — no intermediary servers from this project
+- Your MCP client may send returned tool data to its configured AI provider; review that client separately
 
 ---
 
@@ -174,6 +193,15 @@ npm start
 **`AZURE_CLIENT_ID is not set`**
 → Make sure `.env` exists and contains your client ID (not `.env.example`)
 
+**`Azure device-code endpoint rejected the app (unauthorized_client, HTTP 400; AADSTS7000112)`**
+→ The Azure app registration is disabled. Re-enable the app registration or use a new enabled app's Application (client) ID.
+
+**`Azure device-code endpoint rejected the app (unauthorized_client, HTTP 400; AADSTS700016)`**
+→ The client ID is not valid for the selected tenant. Check `AZURE_CLIENT_ID` and leave `AZURE_TENANT_ID=common` unless you intentionally restrict sign-in to one tenant.
+
+**Microsoft login prompt does not show a code**
+→ Check that the app registration is enabled and **Allow public client flows** is set to **Yes** under the app's Authentication settings.
+
 **`AADSTS70011: The provided request must include a 'scope' input parameter`**
 → Check that you added the delegated permissions in Step 1
 
@@ -181,7 +209,10 @@ npm start
 → Complete the device-code login again — you'll be prompted to grant permission
 
 **Token expired / need to re-authenticate**
-→ Delete `~/.outlook-mcp/token-cache.json` and restart — you'll be prompted to log in again
+→ Restart Claude Desktop or the MCP server — you'll be prompted to log in again
+
+Microsoft reference: device-code auth is a public-client flow, and public-client flows must be enabled for app registrations that use it:
+[MSAL client applications](https://learn.microsoft.com/en-us/entra/identity-platform/msal-client-applications).
 
 ---
 
